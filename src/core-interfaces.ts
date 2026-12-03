@@ -414,6 +414,12 @@ export interface ImageProps extends PositionProps, DataOrPathProps, ObjectNamePr
 	 */
 	altText?: string;
 	/**
+	 * Background fill color properties (visible behind transparent images)
+	 * @example { color:'FF0000' } // hex color (red)
+	 * @example { color:'0088CC', transparency:50 } // hex color, 50% transparent
+	 */
+	fill?: ShapeFillProps;
+	/**
 	 * Flip horizontally?
 	 * @default false
 	 */
@@ -425,12 +431,25 @@ export interface ImageProps extends PositionProps, DataOrPathProps, ObjectNamePr
 	flipV?: boolean;
 	hyperlink?: HyperlinkProps;
 	/**
+	 * Line (border) options
+	 */
+	line?: ShapeLineProps;
+	/**
 	 * Placeholder type
 	 * - values: 'body' | 'header' | 'footer' | 'title' | et. al.
 	 * @example 'body'
 	 * @see https://docs.microsoft.com/en-us/office/vba/api/powerpoint.ppplaceholdertype
 	 */
 	placeholder?: string;
+	/**
+	 * Custom geometry path points (used with `shape: pptx.shapes.CUSTOM_GEOMETRY`)
+	 */
+	points?: ShapeProps['points'];
+	/**
+	 * Rounded rectangle corner radius in inches (< 100) or EMU (>= 100) (used with `shape: pptx.shapes.ROUNDED_RECTANGLE`)
+	 * @default 0
+	 */
+	rectRadius?: number;
 	/**
 	 * Image rotation (degrees)
 	 * - range: -360 to 360
@@ -450,6 +469,10 @@ export interface ImageProps extends PositionProps, DataOrPathProps, ObjectNamePr
 	 * { type: 'outer', color: '000000', opacity: 0.5, blur: 20,  offset: 20, angle: 270 }
 	 */
 	shadow?: ShadowProps;
+	/**
+	 * Preset geometry shape for image clipping (e.g. `pptx.shapes.ROUNDED_RECTANGLE`, `pptx.shapes.OVAL`, `pptx.shapes.OCTAGON`)
+	 */
+	shape?: SHAPE_NAME;
 	/**
 	 * Image sizing options
 	 */

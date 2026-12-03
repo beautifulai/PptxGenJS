@@ -1,4 +1,4 @@
-/* PptxGenJS 3.13.0-bai.6 @ 2026-11-11T00:29:59.754Z */
+/* PptxGenJS 3.13.0-bai.7 @ 2026-12-03T20:08:54.035Z */
 'use strict';
 
 var JSZip = require('jszip');
@@ -2173,6 +2173,11 @@ function addImageDefinition(target, opt) {
         h: intHeight || 1,
         altText: opt.altText || '',
         rounding: typeof opt.rounding === 'boolean' ? opt.rounding : false,
+        shape: opt.shape,
+        points: opt.points,
+        rectRadius: opt.rectRadius,
+        fill: opt.fill,
+        line: opt.line,
         sizing: sizing,
         placeholder: opt.placeholder,
         rotate: opt.rotate || 0,
@@ -5427,6 +5432,45 @@ function generateXml(textObj, isDefault, slide) {
 /**
  * PptxGenJS: XML Generation
  */
+function genXmlCustGeom(points, cx, cy, presLayout) {
+    var strXml = '<a:custGeom><a:avLst />';
+    strXml += '<a:gdLst>';
+    strXml += '</a:gdLst>';
+    strXml += '<a:ahLst />';
+    strXml += '<a:cxnLst>';
+    strXml += '</a:cxnLst>';
+    strXml += '<a:rect l="l" t="t" r="r" b="b" />';
+    strXml += '<a:pathLst>';
+    strXml += "<a:path w=\"".concat(cx, "\" h=\"").concat(cy, "\">");
+    points === null || points === void 0 ? void 0 : points.forEach(function (point, i) {
+        if ('curve' in point) {
+            switch (point.curve.type) {
+                case 'arc':
+                    strXml += "<a:arcTo hR=\"".concat(getSmartParseNumber(point.curve.hR, 'Y', presLayout), "\" wR=\"").concat(getSmartParseNumber(point.curve.wR, 'X', presLayout), "\" stAng=\"").concat(convertRotationDegrees(point.curve.stAng), "\" swAng=\"").concat(convertRotationDegrees(point.curve.swAng), "\" />");
+                    break;
+                case 'cubic':
+                    strXml += "<a:cubicBezTo>\n\t\t\t\t\t\t\t\t\t<a:pt x=\"".concat(getSmartParseNumber(point.curve.x1, 'X', presLayout), "\" y=\"").concat(getSmartParseNumber(point.curve.y1, 'Y', presLayout), "\" />\n\t\t\t\t\t\t\t\t\t<a:pt x=\"").concat(getSmartParseNumber(point.curve.x2, 'X', presLayout), "\" y=\"").concat(getSmartParseNumber(point.curve.y2, 'Y', presLayout), "\" />\n\t\t\t\t\t\t\t\t\t<a:pt x=\"").concat(getSmartParseNumber(point.x, 'X', presLayout), "\" y=\"").concat(getSmartParseNumber(point.y, 'Y', presLayout), "\" />\n\t\t\t\t\t\t\t\t\t</a:cubicBezTo>");
+                    break;
+                case 'quadratic':
+                    strXml += "<a:quadBezTo>\n\t\t\t\t\t\t\t\t\t<a:pt x=\"".concat(getSmartParseNumber(point.curve.x1, 'X', presLayout), "\" y=\"").concat(getSmartParseNumber(point.curve.y1, 'Y', presLayout), "\" />\n\t\t\t\t\t\t\t\t\t<a:pt x=\"").concat(getSmartParseNumber(point.x, 'X', presLayout), "\" y=\"").concat(getSmartParseNumber(point.y, 'Y', presLayout), "\" />\n\t\t\t\t\t\t\t\t\t</a:quadBezTo>");
+                    break;
+            }
+        }
+        else if ('close' in point) {
+            strXml += '<a:close />';
+        }
+        else if (point.moveTo || i === 0) {
+            strXml += "<a:moveTo><a:pt x=\"".concat(getSmartParseNumber(point.x, 'X', presLayout), "\" y=\"").concat(getSmartParseNumber(point.y, 'Y', presLayout), "\" /></a:moveTo>");
+        }
+        else {
+            strXml += "<a:lnTo><a:pt x=\"".concat(getSmartParseNumber(point.x, 'X', presLayout), "\" y=\"").concat(getSmartParseNumber(point.y, 'Y', presLayout), "\" /></a:lnTo>");
+        }
+    });
+    strXml += '</a:path>';
+    strXml += '</a:pathLst>';
+    strXml += '</a:custGeom>';
+    return strXml;
+}
 var ImageSizingXml = {
     cover: function (imgSize, boxDim) {
         var imgRatio = imgSize.h / imgSize.w;
@@ -5461,7 +5505,7 @@ var ImageSizingXml = {
     },
 };
 function textObjectToXml(slideItemObj, idx, slide, placeholderObj, x, y, cx, cy, locationAttr) {
-    var _a, _b, _c, _d;
+    var _a, _b, _c;
     var strXml = '';
     // Lines can have zero cy, but text should not
     if (!slideItemObj.options.line && cy === 0)
@@ -5501,42 +5545,7 @@ function textObjectToXml(slideItemObj, idx, slide, placeholderObj, x, y, cx, cy,
     strXml += "<a:off x=\"".concat(x, "\" y=\"").concat(y, "\"/>");
     strXml += "<a:ext cx=\"".concat(cx, "\" cy=\"").concat(cy, "\"/></a:xfrm>");
     if (slideItemObj.shape === 'custGeom') {
-        strXml += '<a:custGeom><a:avLst />';
-        strXml += '<a:gdLst>';
-        strXml += '</a:gdLst>';
-        strXml += '<a:ahLst />';
-        strXml += '<a:cxnLst>';
-        strXml += '</a:cxnLst>';
-        strXml += '<a:rect l="l" t="t" r="r" b="b" />';
-        strXml += '<a:pathLst>';
-        strXml += "<a:path w=\"".concat(cx, "\" h=\"").concat(cy, "\">");
-        (_d = slideItemObj.options.points) === null || _d === void 0 ? void 0 : _d.forEach(function (point, i) {
-            if ('curve' in point) {
-                switch (point.curve.type) {
-                    case 'arc':
-                        strXml += "<a:arcTo hR=\"".concat(getSmartParseNumber(point.curve.hR, 'Y', slide._presLayout), "\" wR=\"").concat(getSmartParseNumber(point.curve.wR, 'X', slide._presLayout), "\" stAng=\"").concat(convertRotationDegrees(point.curve.stAng), "\" swAng=\"").concat(convertRotationDegrees(point.curve.swAng), "\" />");
-                        break;
-                    case 'cubic':
-                        strXml += "<a:cubicBezTo>\n\t\t\t\t\t\t\t\t\t<a:pt x=\"".concat(getSmartParseNumber(point.curve.x1, 'X', slide._presLayout), "\" y=\"").concat(getSmartParseNumber(point.curve.y1, 'Y', slide._presLayout), "\" />\n\t\t\t\t\t\t\t\t\t<a:pt x=\"").concat(getSmartParseNumber(point.curve.x2, 'X', slide._presLayout), "\" y=\"").concat(getSmartParseNumber(point.curve.y2, 'Y', slide._presLayout), "\" />\n\t\t\t\t\t\t\t\t\t<a:pt x=\"").concat(getSmartParseNumber(point.x, 'X', slide._presLayout), "\" y=\"").concat(getSmartParseNumber(point.y, 'Y', slide._presLayout), "\" />\n\t\t\t\t\t\t\t\t\t</a:cubicBezTo>");
-                        break;
-                    case 'quadratic':
-                        strXml += "<a:quadBezTo>\n\t\t\t\t\t\t\t\t\t<a:pt x=\"".concat(getSmartParseNumber(point.curve.x1, 'X', slide._presLayout), "\" y=\"").concat(getSmartParseNumber(point.curve.y1, 'Y', slide._presLayout), "\" />\n\t\t\t\t\t\t\t\t\t<a:pt x=\"").concat(getSmartParseNumber(point.x, 'X', slide._presLayout), "\" y=\"").concat(getSmartParseNumber(point.y, 'Y', slide._presLayout), "\" />\n\t\t\t\t\t\t\t\t\t</a:quadBezTo>");
-                        break;
-                }
-            }
-            else if ('close' in point) {
-                strXml += '<a:close />';
-            }
-            else if (point.moveTo || i === 0) {
-                strXml += "<a:moveTo><a:pt x=\"".concat(getSmartParseNumber(point.x, 'X', slide._presLayout), "\" y=\"").concat(getSmartParseNumber(point.y, 'Y', slide._presLayout), "\" /></a:moveTo>");
-            }
-            else {
-                strXml += "<a:lnTo><a:pt x=\"".concat(getSmartParseNumber(point.x, 'X', slide._presLayout), "\" y=\"").concat(getSmartParseNumber(point.y, 'Y', slide._presLayout), "\" /></a:lnTo>");
-            }
-        });
-        strXml += '</a:path>';
-        strXml += '</a:pathLst>';
-        strXml += '</a:custGeom>';
+        strXml += genXmlCustGeom(slideItemObj.options.points, cx, cy, slide._presLayout);
     }
     else {
         strXml += '<a:prstGeom prst="' + slideItemObj.shape + '"><a:avLst>';
@@ -5631,7 +5640,7 @@ function slideObjectToXml(slide) {
     strSlideXml += '<a:chOff x="0" y="0"/><a:chExt cx="0" cy="0"/></a:xfrm></p:grpSpPr>';
     // STEP 3: Loop over all Slide.data objects and add them to this slide
     slide._slideObjects.forEach(function (slideItemObj, idx) {
-        var _a, _b, _c, _d;
+        var _a, _b, _c, _d, _e;
         var x = 0;
         var y = 0;
         var cx = getSmartParseNumber('75%', 'X', slide._presLayout);
@@ -5961,7 +5970,34 @@ function slideObjectToXml(slide) {
                 strSlideXml += "  <a:off x=\"".concat(x, "\" y=\"").concat(y, "\"/>");
                 strSlideXml += "  <a:ext cx=\"".concat(imgWidth, "\" cy=\"").concat(imgHeight, "\"/>");
                 strSlideXml += ' </a:xfrm>';
-                strSlideXml += " <a:prstGeom prst=\"".concat(rounding ? 'ellipse' : 'rect', "\"><a:avLst/></a:prstGeom>");
+                var imgPrst = slideItemObj.options.shape || (rounding ? 'ellipse' : 'rect');
+                if (imgPrst === 'custGeom' && ((_e = slideItemObj.options.points) === null || _e === void 0 ? void 0 : _e.length)) {
+                    strSlideXml += genXmlCustGeom(slideItemObj.options.points, imgWidth, imgHeight, slide._presLayout);
+                }
+                else if (slideItemObj.options.rectRadius && Math.min(imgWidth, imgHeight) > 0) {
+                    var rectRadiusEmu = getSmartParseNumber(slideItemObj.options.rectRadius, 'X', slide._presLayout);
+                    var adj = Math.min(50000, Math.max(0, Math.round((rectRadiusEmu * 100000) / Math.min(imgWidth, imgHeight))));
+                    strSlideXml += " <a:prstGeom prst=\"".concat(imgPrst, "\"><a:avLst><a:gd name=\"adj\" fmla=\"val ").concat(adj, "\"/></a:avLst></a:prstGeom>");
+                }
+                else {
+                    strSlideXml += " <a:prstGeom prst=\"".concat(imgPrst, "\"><a:avLst/></a:prstGeom>");
+                }
+                if (slideItemObj.options.fill) {
+                    strSlideXml += genXmlColorSelection(slideItemObj.options.fill);
+                }
+                if (slideItemObj.options.line && slideItemObj.options.line.type !== 'none') {
+                    strSlideXml += slideItemObj.options.line.width ? "<a:ln w=\"".concat(valToPts(slideItemObj.options.line.width), "\">") : '<a:ln>';
+                    if (slideItemObj.options.line.color)
+                        strSlideXml += genXmlColorSelection(slideItemObj.options.line);
+                    if (slideItemObj.options.line.dashType)
+                        strSlideXml += "<a:prstDash val=\"".concat(slideItemObj.options.line.dashType, "\"/>");
+                    if (slideItemObj.options.line.beginArrowType)
+                        strSlideXml += "<a:headEnd type=\"".concat(slideItemObj.options.line.beginArrowType, "\"/>");
+                    if (slideItemObj.options.line.endArrowType)
+                        strSlideXml += "<a:tailEnd type=\"".concat(slideItemObj.options.line.endArrowType, "\"/>");
+                    strSlideXml += '<a:miter lim="800000"/>';
+                    strSlideXml += '</a:ln>';
+                }
                 // EFFECTS > SHADOW: REF: @see http://officeopenxml.com/drwSp-effects.php
                 if (slideItemObj.options.shadow && slideItemObj.options.shadow.type !== 'none') {
                     slideItemObj.options.shadow.type = slideItemObj.options.shadow.type || 'outer';
@@ -6966,7 +7002,7 @@ var Internals = {
  *  OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
  *  SOFTWARE.
  */
-var VERSION = '3.13.0-bai.6';
+var VERSION = '3.13.0-bai.7';
 var PptxGenJS = /** @class */ (function () {
     function PptxGenJS() {
         var _this = this;

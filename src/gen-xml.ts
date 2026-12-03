@@ -21,8 +21,10 @@ import {
 	ISlideRelChart,
 	ISlideRelMedia,
 	ObjectOptions,
+	PresLayout,
 	PresSlide,
 	ShadowProps,
+	ShapeProps,
 	SlideLayout,
 	TableCell,
 	TableCellProps,
@@ -42,6 +44,67 @@ import {
 } from './gen-utils';
 import * as paragraph from './generators/paragraph';
 import textRun from './generators/textRun';
+
+function genXmlCustGeom (points: ShapeProps['points'], cx: number, cy: number, presLayout: PresLayout): string {
+	let strXml = '<a:custGeom><a:avLst />';
+	strXml += '<a:gdLst>';
+	strXml += '</a:gdLst>';
+	strXml += '<a:ahLst />';
+	strXml += '<a:cxnLst>';
+	strXml += '</a:cxnLst>';
+	strXml += '<a:rect l="l" t="t" r="r" b="b" />';
+
+	strXml += '<a:pathLst>';
+	strXml += `<a:path w="${cx}" h="${cy}">`;
+
+	points?.forEach((point, i) => {
+		if ('curve' in point) {
+			switch (point.curve.type) {
+				case 'arc':
+					strXml += `<a:arcTo hR="${getSmartParseNumber(point.curve.hR, 'Y', presLayout)}" wR="${getSmartParseNumber(
+						point.curve.wR,
+						'X',
+						presLayout
+					)}" stAng="${convertRotationDegrees(point.curve.stAng)}" swAng="${convertRotationDegrees(point.curve.swAng)}" />`;
+					break;
+				case 'cubic':
+					strXml += `<a:cubicBezTo>
+									<a:pt x="${getSmartParseNumber(point.curve.x1, 'X', presLayout)}" y="${getSmartParseNumber(point.curve.y1, 'Y', presLayout)}" />
+									<a:pt x="${getSmartParseNumber(point.curve.x2, 'X', presLayout)}" y="${getSmartParseNumber(point.curve.y2, 'Y', presLayout)}" />
+									<a:pt x="${getSmartParseNumber(point.x, 'X', presLayout)}" y="${getSmartParseNumber(point.y, 'Y', presLayout)}" />
+									</a:cubicBezTo>`;
+					break;
+				case 'quadratic':
+					strXml += `<a:quadBezTo>
+									<a:pt x="${getSmartParseNumber(point.curve.x1, 'X', presLayout)}" y="${getSmartParseNumber(point.curve.y1, 'Y', presLayout)}" />
+									<a:pt x="${getSmartParseNumber(point.x, 'X', presLayout)}" y="${getSmartParseNumber(point.y, 'Y', presLayout)}" />
+									</a:quadBezTo>`;
+					break;
+				default:
+					break;
+			}
+		} else if ('close' in point) {
+			strXml += '<a:close />';
+		} else if (point.moveTo || i === 0) {
+			strXml += `<a:moveTo><a:pt x="${getSmartParseNumber(point.x, 'X', presLayout)}" y="${getSmartParseNumber(
+				point.y,
+				'Y',
+				presLayout
+			)}" /></a:moveTo>`;
+		} else {
+			strXml += `<a:lnTo><a:pt x="${getSmartParseNumber(point.x, 'X', presLayout)}" y="${getSmartParseNumber(
+				point.y,
+				'Y',
+				presLayout
+			)}" /></a:lnTo>`;
+		}
+	});
+
+	strXml += '</a:path>';
+	strXml += '</a:pathLst>';
+	strXml += '</a:custGeom>';
+	return strXml;
+}
 
 const ImageSizingXml = {
 	cover: function (imgSize: { w: number; h: number }, boxDim: { w: number; h: number; x: number; y: number }) {
@@ -126,63 +189,7 @@ export function textObjectToXml (slideItemObj: ISlideObject,
 	strXml += `<a:ext cx="${cx}" cy="${cy}"/></a:xfrm>`;
 
 	if (slideItemObj.shape === 'custGeom') {
-		strXml += '<a:custGeom><a:avLst />';
-		strXml += '<a:gdLst>';
-		strXml += '</a:gdLst>';
-		strXml += '<a:ahLst />';
-		strXml += '<a:cxnLst>';
-		strXml += '</a:cxnLst>';
-		strXml += '<a:rect l="l" t="t" r="r" b="b" />';
-
-		strXml += '<a:pathLst>';
-		strXml += `<a:path w="${cx}" h="${cy}">`;
-
-		slideItemObj.options.points?.forEach((point, i) => {
-			if ('curve' in point) {
-				switch (point.curve.type) {
-					case 'arc':
-						strXml += `<a:arcTo hR="${getSmartParseNumber(point.curve.hR, 'Y', slide._presLayout)}" wR="${getSmartParseNumber(
-							point.curve.wR,
-							'X',
-							slide._presLayout
-						)}" stAng="${convertRotationDegrees(point.curve.stAng)}" swAng="${convertRotationDegrees(point.curve.swAng)}" />`;
-						break;
-					case 'cubic':
-						strXml += `<a:cubicBezTo>
-									<a:pt x="${getSmartParseNumber(point.curve.x1, 'X', slide._presLayout)}" y="${getSmartParseNumber(point.curve.y1, 'Y', slide._presLayout)}" />
-									<a:pt x="${getSmartParseNumber(point.curve.x2, 'X', slide._presLayout)}" y="${getSmartParseNumber(point.curve.y2, 'Y', slide._presLayout)}" />
-									<a:pt x="${getSmartParseNumber(point.x, 'X', slide._presLayout)}" y="${getSmartParseNumber(point.y, 'Y', slide._presLayout)}" />
-									</a:cubicBezTo>`;
-						break;
-					case 'quadratic':
-						strXml += `<a:quadBezTo>
-									<a:pt x="${getSmartParseNumber(point.curve.x1, 'X', slide._presLayout)}" y="${getSmartParseNumber(point.curve.y1, 'Y', slide._presLayout)}" />
-									<a:pt x="${getSmartParseNumber(point.x, 'X', slide._presLayout)}" y="${getSmartParseNumber(point.y, 'Y', slide._presLayout)}" />
-									</a:quadBezTo>`;
-						break;
-					default:
-						break;
-				}
-			} else if ('close' in point) {
-				strXml += '<a:close />';
-			} else if (point.moveTo || i === 0) {
-				strXml += `<a:moveTo><a:pt x="${getSmartParseNumber(point.x, 'X', slide._presLayout)}" y="${getSmartParseNumber(
-					point.y,
-					'Y',
-					slide._presLayout
-				)}" /></a:moveTo>`;
-			} else {
-				strXml += `<a:lnTo><a:pt x="${getSmartParseNumber(point.x, 'X', slide._presLayout)}" y="${getSmartParseNumber(
-					point.y,
-					'Y',
-					slide._presLayout
-				)}" /></a:lnTo>`;
-			}
-		});
-
-		strXml += '</a:path>';
-		strXml += '</a:pathLst>';
-		strXml += '</a:custGeom>';
+		strXml += genXmlCustGeom(slideItemObj.options.points, cx, cy, slide._presLayout);
 	} else {
 		strXml += '<a:prstGeom prst="' + slideItemObj.shape + '"><a:avLst>';
 		if (slideItemObj.options.rectRadius) {
@@ -623,7 +630,30 @@ export function slideObjectToXml (slide: PresSlide | SlideLayout): string {
 				strSlideXml += `  <a:off x="${x}" y="${y}"/>`;
 				strSlideXml += `  <a:ext cx="${imgWidth}" cy="${imgHeight}"/>`;
 				strSlideXml += ' </a:xfrm>';
-				strSlideXml += ` <a:prstGeom prst="${rounding ? 'ellipse' : 'rect'}"><a:avLst/></a:prstGeom>`;
+				const imgPrst = slideItemObj.options.shape || (rounding ? 'ellipse' : 'rect');
+				if (imgPrst === 'custGeom' && slideItemObj.options.points?.length) {
+					strSlideXml += genXmlCustGeom(slideItemObj.options.points, imgWidth, imgHeight, slide._presLayout);
+				} else if (slideItemObj.options.rectRadius && Math.min(imgWidth, imgHeight) > 0) {
+					const rectRadiusEmu = getSmartParseNumber(slideItemObj.options.rectRadius, 'X', slide._presLayout);
+					const adj = Math.min(50000, Math.max(0, Math.round((rectRadiusEmu * 100000) / Math.min(imgWidth, imgHeight))));
+					strSlideXml += ` <a:prstGeom prst="${imgPrst}"><a:avLst><a:gd name="adj" fmla="val ${adj}"/></a:avLst></a:prstGeom>`;
+				} else {
+					strSlideXml += ` <a:prstGeom prst="${imgPrst}"><a:avLst/></a:prstGeom>`;
+				}
+
+				if (slideItemObj.options.fill) {
+					strSlideXml += genXmlColorSelection(slideItemObj.options.fill);
+				}
+
+				if (slideItemObj.options.line && slideItemObj.options.line.type !== 'none') {
+					strSlideXml += slideItemObj.options.line.width ? `<a:ln w="${valToPts(slideItemObj.options.line.width)}">` : '<a:ln>';
+					if (slideItemObj.options.line.color) strSlideXml += genXmlColorSelection(slideItemObj.options.line);
+					if (slideItemObj.options.line.dashType) strSlideXml += `<a:prstDash val="${slideItemObj.options.line.dashType}"/>`;
+					if (slideItemObj.options.line.beginArrowType) strSlideXml += `<a:headEnd type="${slideItemObj.options.line.beginArrowType}"/>`;
+					if (slideItemObj.options.line.endArrowType) strSlideXml += `<a:tailEnd type="${slideItemObj.options.line.endArrowType}"/>`;
+					strSlideXml += '<a:miter lim="800000"/>';
+					strSlideXml += '</a:ln>';
+				}
 
 				// EFFECTS > SHADOW: REF: @see http://officeopenxml.com/drwSp-effects.php
 				if (slideItemObj.options.shadow && slideItemObj.options.shadow.type !== 'none') {

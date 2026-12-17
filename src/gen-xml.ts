@@ -28,6 +28,7 @@ import {
 	SlideLayout,
 	TableCell,
 	TableCellProps,
+	TextBulletProps,
 	TextProps,
 	TextPropsOptions,
 } from './core-interfaces';
@@ -44,6 +45,7 @@ import {
 } from './gen-utils';
 import * as paragraph from './generators/paragraph';
 import textRun from './generators/textRun';
+import { getNotesHyperlinkRuns } from './gen-objects';
 
 function genXmlCustGeom (points: ShapeProps['points'], cx: number, cy: number, presLayout: PresLayout): string {
 	let strXml = '<a:custGeom><a:avLst />';
@@ -1403,13 +1405,54 @@ export function makeXmlNotesMaster (): string {
 }
 
 /**
+ * Notes slides do not pack media rels; drop icon/checkbox image bullets so genXmlTextBody cannot add broken slide embeds.
+ * @param {TextProps[]} runs - rich notes text runs
+ */
+function sanitizeNotesRuns (runs: TextProps[]): TextProps[] {
+	return runs.map(run => {
+		const bullet = run.options?.bullet;
+		if (!bullet || typeof bullet !== 'object') return run;
+		const textBullet = bullet as TextBulletProps;
+		if (!textBullet.icon && textBullet.type !== 'icon' && textBullet.type !== 'checkbox') return run;
+		const { icon: _unusedIcon, ...rest } = textBullet;
+		return { ...run, options: { ...run.options, bullet: { ...rest, type: 'bullet' } } };
+	});
+}
+
+/**
+ * Builds the notes placeholder `<p:txBody>`: one plain-text run, or formatted paragraphs when notes were given as text runs
+ * @param {PresSlide} slide - the slide object to transform into XML
+ * @return {string} XML
+ */
+function genXmlNotesBody (slide: PresSlide): string {
+	const notesObjects = slide._slideObjects.filter(obj => obj._type === SLIDE_OBJECT_TYPES.notes);
+	if (!notesObjects.some(obj => obj._isRichNotes && obj.text.length > 0)) {
+		return `<p:txBody><a:bodyPr/><a:lstStyle/><a:p><a:r><a:rPr lang="en-US" dirty="0"/><a:t>${encodeXmlEntities(getNotesFromSlide(slide))}</a:t></a:r><a:endParaRPr lang="en-US" dirty="0"/></a:p></p:txBody>`;
+	}
+
+	// Each addNotes() call becomes its own paragraph: breakLine on the previous chunk's last run
+	const runs: TextProps[] = [];
+	notesObjects.forEach(obj => {
+		const chunk = obj._isRichNotes
+			? sanitizeNotesRuns(obj.text || [])
+			: [{ text: obj.text?.[0]?.text ?? '', options: {} }];
+		if (runs.length > 0 && chunk.length > 0) {
+			const prev = runs[runs.length - 1];
+			runs[runs.length - 1] = { ...prev, options: { ...prev.options, breakLine: true } };
+		}
+		runs.push(...chunk);
+	});
+	return genXmlTextBody({ _type: SLIDE_OBJECT_TYPES.notes, text: runs, options: {} }, slide);
+}
+
+/**
  * Creates Notes Slide (`ppt/notesSlides/notesSlide1.xml`)
  * @param {PresSlide} slide - the slide object to transform into XML
  * @return {string} XML
  */
 export function makeXmlNotesSlide (slide: PresSlide): string {
 	return (
-		`<?xml version="1.0" encoding="UTF-8" standalone="yes"?>${CRLF}<p:notes xmlns:a="http://schemas.openxmlformats.org/drawingml/2006/main" xmlns:r="http://schemas.openxmlformats.org/officeDocument/2006/relationships" xmlns:p="http://schemas.openxmlformats.org/presentationml/2006/main"><p:cSld><p:spTree><p:nvGrpSpPr><p:cNvPr id="1" name=""/><p:cNvGrpSpPr/><p:nvPr/></p:nvGrpSpPr><p:grpSpPr><a:xfrm><a:off x="0" y="0"/><a:ext cx="0" cy="0"/><a:chOff x="0" y="0"/><a:chExt cx="0" cy="0"/></a:xfrm></p:grpSpPr><p:sp><p:nvSpPr><p:cNvPr id="2" name="Slide Image Placeholder 1"/><p:cNvSpPr><a:spLocks noGrp="1" noRot="1" noChangeAspect="1"/></p:cNvSpPr><p:nvPr><p:ph type="sldImg"/></p:nvPr></p:nvSpPr><p:spPr/></p:sp><p:sp><p:nvSpPr><p:cNvPr id="3" name="Notes Placeholder 2"/><p:cNvSpPr><a:spLocks noGrp="1"/></p:cNvSpPr><p:nvPr><p:ph type="body" idx="1"/></p:nvPr></p:nvSpPr><p:spPr/><p:txBody><a:bodyPr/><a:lstStyle/><a:p><a:r><a:rPr lang="en-US" dirty="0"/><a:t>${encodeXmlEntities(getNotesFromSlide(slide))}</a:t></a:r><a:endParaRPr lang="en-US" dirty="0"/></a:p></p:txBody></p:sp><p:sp><p:nvSpPr><p:cNvPr id="4" name="Slide Number Placeholder 3"/><p:cNvSpPr><a:spLocks noGrp="1"/></p:cNvSpPr><p:nvPr><p:ph type="sldNum" sz="quarter" idx="10"/></p:nvPr></p:nvSpPr><p:spPr/><p:txBody><a:bodyPr/><a:lstStyle/><a:p><a:fld id="${SLDNUMFLDID}" type="slidenum"><a:rPr lang="en-US"/><a:t>${slide._slideNum}</a:t></a:fld><a:endParaRPr lang="en-US"/></a:p></p:txBody></p:sp></p:spTree><p:extLst><p:ext uri="{BB962C8B-B14F-4D97-AF65-F5344CB8AC3E}"><p14:creationId xmlns:p14="http://schemas.microsoft.com/office/powerpoint/2010/main" val="1024086991"/></p:ext></p:extLst></p:cSld><p:clrMapOvr><a:masterClrMapping/></p:clrMapOvr></p:notes>`
+		`<?xml version="1.0" encoding="UTF-8" standalone="yes"?>${CRLF}<p:notes xmlns:a="http://schemas.openxmlformats.org/drawingml/2006/main" xmlns:r="http://schemas.openxmlformats.org/officeDocument/2006/relationships" xmlns:p="http://schemas.openxmlformats.org/presentationml/2006/main"><p:cSld><p:spTree><p:nvGrpSpPr><p:cNvPr id="1" name=""/><p:cNvGrpSpPr/><p:nvPr/></p:nvGrpSpPr><p:grpSpPr><a:xfrm><a:off x="0" y="0"/><a:ext cx="0" cy="0"/><a:chOff x="0" y="0"/><a:chExt cx="0" cy="0"/></a:xfrm></p:grpSpPr><p:sp><p:nvSpPr><p:cNvPr id="2" name="Slide Image Placeholder 1"/><p:cNvSpPr><a:spLocks noGrp="1" noRot="1" noChangeAspect="1"/></p:cNvSpPr><p:nvPr><p:ph type="sldImg"/></p:nvPr></p:nvSpPr><p:spPr/></p:sp><p:sp><p:nvSpPr><p:cNvPr id="3" name="Notes Placeholder 2"/><p:cNvSpPr><a:spLocks noGrp="1"/></p:cNvSpPr><p:nvPr><p:ph type="body" idx="1"/></p:nvPr></p:nvSpPr><p:spPr/>${genXmlNotesBody(slide)}</p:sp><p:sp><p:nvSpPr><p:cNvPr id="4" name="Slide Number Placeholder 3"/><p:cNvSpPr><a:spLocks noGrp="1"/></p:cNvSpPr><p:nvPr><p:ph type="sldNum" sz="quarter" idx="10"/></p:nvPr></p:nvSpPr><p:spPr/><p:txBody><a:bodyPr/><a:lstStyle/><a:p><a:fld id="${SLDNUMFLDID}" type="slidenum"><a:rPr lang="en-US"/><a:t>${slide._slideNum}</a:t></a:fld><a:endParaRPr lang="en-US"/></a:p></p:txBody></p:sp></p:spTree><p:extLst><p:ext uri="{BB962C8B-B14F-4D97-AF65-F5344CB8AC3E}"><p14:creationId xmlns:p14="http://schemas.microsoft.com/office/powerpoint/2010/main" val="1024086991"/></p:ext></p:extLst></p:cSld><p:clrMapOvr><a:masterClrMapping/></p:clrMapOvr></p:notes>`
 	);
 }
 
@@ -1515,13 +1558,23 @@ export function makeXmlSlideRel (slides: PresSlide[], slideLayouts: SlideLayout[
 /**
  * Generates XML string for a slide relation file.
  * @param {number} slideNumber - 1-indexed number of a layout that relations are generated for
+ * @param {PresSlide} slide - slide whose notes hyperlinks get relations
  * @return {string} XML
  */
-export function makeXmlNotesSlideRel (slideNumber: number): string {
+export function makeXmlNotesSlideRel (slideNumber: number, slide?: PresSlide): string {
+	const hyperlinkRels = slide
+		? getNotesHyperlinkRuns(slide).map(run => {
+			const hyperlink = run.options.hyperlink;
+			if (hyperlink.slide) {
+				return `<Relationship Id="rId${hyperlink._rId}" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/slide" Target="../slides/slide${hyperlink.slide}.xml"/>`;
+			}
+			return `<Relationship Id="rId${hyperlink._rId}" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/hyperlink" Target="${encodeXmlEntities(hyperlink.url)}" TargetMode="External"/>`;
+		}).join('')
+		: '';
 	return `<?xml version="1.0" encoding="UTF-8" standalone="yes"?>
 		<Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships">
 			<Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/notesMaster" Target="../notesMasters/notesMaster1.xml"/>
-			<Relationship Id="rId2" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/slide" Target="../slides/slide${slideNumber}.xml"/>
+			<Relationship Id="rId2" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/slide" Target="../slides/slide${slideNumber}.xml"/>${hyperlinkRels}
 		</Relationships>`;
 }
 

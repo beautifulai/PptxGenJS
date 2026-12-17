@@ -584,14 +584,51 @@ export function addMediaDefinition (target: PresSlide, opt: MediaProps): void {
 /**
  * Adds Notes to a slide.
  * @param {PresSlide} `target` slide object
- * @param {string} `notes`
+ * @param {string | TextProps[]} `notes` - plain text, or text runs with paragraph and run formatting
  * @since 2.3.0
  */
-export function addNotesDefinition (target: PresSlide, notes: string): void {
+export function addNotesDefinition (target: PresSlide, notes: string | TextProps[]): void {
+	if (!Array.isArray(notes)) {
+		target._slideObjects.push({
+			_type: SLIDE_OBJECT_TYPES.notes,
+			text: [{ text: notes }],
+		});
+		return;
+	}
+
+	// Notes hyperlinks live in the notesSlide rels file, where rId1 and rId2 are the notes master and the slide
+	let nextRelId = 3 + getNotesHyperlinkRuns(target).length;
+	notes.forEach(run => {
+		const hyperlink = run.options?.hyperlink;
+		if (!hyperlink || hyperlink._rId) return;
+		if (!hyperlink.url && !hyperlink.slide) return;
+		hyperlink._rId = nextRelId++;
+	});
 	target._slideObjects.push({
 		_type: SLIDE_OBJECT_TYPES.notes,
-		text: [{ text: notes }],
+		text: notes,
+		_isRichNotes: true,
 	});
+}
+
+/**
+ * Returns notes runs with url/slide hyperlinks, deduped by hyperlink object (shared refs keep one rId).
+ * @param {PresSlide} slide - slide object
+ */
+export function getNotesHyperlinkRuns (slide: PresSlide): TextProps[] {
+	const seen = new Set<object>();
+	const runs: TextProps[] = [];
+	slide._slideObjects.forEach(obj => {
+		if (obj._type !== SLIDE_OBJECT_TYPES.notes || !obj._isRichNotes) return;
+		(obj.text || []).forEach(run => {
+			const hyperlink = run.options?.hyperlink;
+			if (!hyperlink || (!hyperlink.url && !hyperlink.slide)) return;
+			if (seen.has(hyperlink)) return;
+			seen.add(hyperlink);
+			runs.push(run);
+		});
+	});
+	return runs;
 }
 
 /**

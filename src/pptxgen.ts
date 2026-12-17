@@ -99,7 +99,7 @@ import * as genTable from './gen-tables';
 import * as genXml from './gen-xml';
 import { Internals } from './internals';
 
-const VERSION = '3.13.0-bai.7';
+const VERSION = '3.13.0-bai.8';
 
 export default class PptxGenJS implements IPresentationProps {
 	// Export Internals for testing and development purposes
@@ -543,7 +543,7 @@ export default class PptxGenJS implements IPresentationProps {
 				zip.file(`ppt/slides/_rels/slide${idx + 1}.xml.rels`, genXml.makeXmlSlideRel(this.slides, this.slideLayouts, idx + 1));
 				// Create all slide notes related items. Notes of empty strings are created for slides which do not have notes specified, to keep track of _rels.
 				zip.file(`ppt/notesSlides/notesSlide${idx + 1}.xml`, genXml.makeXmlNotesSlide(slide));
-				zip.file(`ppt/notesSlides/_rels/notesSlide${idx + 1}.xml.rels`, genXml.makeXmlNotesSlideRel(idx + 1));
+				zip.file(`ppt/notesSlides/_rels/notesSlide${idx + 1}.xml.rels`, genXml.makeXmlNotesSlideRel(idx + 1, slide));
 			});
 			zip.file('ppt/slideMasters/slideMaster1.xml', genXml.makeXmlMaster(this.masterSlide, this.slideLayouts));
 			zip.file('ppt/slideMasters/_rels/slideMaster1.xml.rels', genXml.makeXmlMasterRel(this.masterSlide, this.slideLayouts));

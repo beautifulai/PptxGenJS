@@ -1,4 +1,4 @@
-/* PptxGenJS 3.13.0-bai.8 @ 2026-12-17T19:44:23.250Z */
+/* PptxGenJS 3.13.0-bai.8 @ 2026-12-17T21:32:39.121Z */
 'use strict';
 
 var JSZip = require('jszip');
@@ -6499,7 +6499,10 @@ function genXmlTextBody(slideObj, slide) {
             textObj.options.paraSpaceBefore = textObj.options.paraSpaceBefore || opts.paraSpaceBefore;
             textObj.options.paraSpaceAfter = textObj.options.paraSpaceAfter || opts.paraSpaceAfter;
             paragraphPropXml = generateXml(textObj, false, slide);
-            strSlideXml += paragraphPropXml.replace('<a:pPr></a:pPr>', ''); // IMPORTANT: Empty "pPr" blocks will generate needs-repair/corrupt msg
+            // Notes must have a single leading pPr per paragraph to satisfy the OOXML schema
+            var skipParagraphProps = slideObj._type === SLIDE_OBJECT_TYPES.notes && idx > 0;
+            if (!skipParagraphProps)
+                strSlideXml += paragraphPropXml.replace('<a:pPr></a:pPr>', ''); // IMPORTANT: Empty "pPr" blocks will generate needs-repair/corrupt msg
             // C: Inherit any main options (color, fontSize, etc.)
             // NOTE: We only pass the text.options to genXmlTextRun (not the Slide.options),
             // so the run building function cant just fallback to Slide.color, therefore, we need to do that here before passing options below.

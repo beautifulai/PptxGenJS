@@ -196,10 +196,10 @@ export default class Slide {
 	/**
 	 * Add speaker notes to Slide
 	 * @docs https://gitbrent.github.io/PptxGenJS/docs/speaker-notes.html
-	 * @param {string} notes - notes to add to slide
+	 * @param {string | TextProps[]} notes - notes to add to slide, as plain text or as formatted text runs
 	 * @return {Slide} this Slide
 	 */
-	addNotes (notes: string): Slide {
+	addNotes (notes: string | TextProps[]): Slide {
 		genObj.addNotesDefinition(this, notes);
 		return this;
 	}

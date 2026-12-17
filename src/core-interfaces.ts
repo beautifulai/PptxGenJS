@@ -1715,6 +1715,8 @@ export interface ISlideObject {
 	options?: ObjectOptions;
 	// text
 	text?: TextProps[];
+	// notes given as text runs instead of a plain string
+	_isRichNotes?: boolean;
 	// table
 	arrTabRows?: TableCell[][];
 	// chart
@@ -1859,7 +1861,7 @@ export interface PresSlide extends SlideBaseProps {
 	addChart: (type: CHART_NAME | IChartMulti[], data: IOptsChartData[], options?: IChartOpts) => PresSlide;
 	addImage: (options: ImageProps) => PresSlide;
 	addMedia: (options: MediaProps) => PresSlide;
-	addNotes: (notes: string) => PresSlide;
+	addNotes: (notes: string | TextProps[]) => PresSlide;
 	addShape: (shapeName: SHAPE_NAME, options?: ShapeProps) => PresSlide;
 	addTable: (tableRows: TableRow[], options?: TableProps) => PresSlide;
 	addText: (text: string | TextProps[], options?: TextPropsOptions) => PresSlide;

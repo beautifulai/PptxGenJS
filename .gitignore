@@ -10,6 +10,7 @@ npm-debug.log
 src/bld
 demo
 .idea/
+.history/
 
 
 ### docusaurus
